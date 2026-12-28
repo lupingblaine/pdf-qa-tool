@@ -61,3 +61,5 @@ Keep the extracted launcher as the entry point. Do not start multiple installers
 ## Maintainer workflow
 
 Run `python -m unittest -v test_app test_release`, then `python build_release.py` to produce a ZIP/checksum. Increment VERSION for each stable release. GitHub Actions tests on branch pushes and PRs, then publishes new versions from main only after passing tests. Existing releases are not replaced. A manually published release must use the same asset naming scheme and GitHub-provided digest. The current launcher protocol must remain backward compatible or be distributed as a new bootstrap.
+
+The release smoke job exercises the real published v1.0.0 package as a bootstrap, installs it into an isolated directory, downloads the newer stable release through the launcher, checks the active version, and rolls back. v1.0.1 is a release-engineering validation increment; it does not change the app's business features.

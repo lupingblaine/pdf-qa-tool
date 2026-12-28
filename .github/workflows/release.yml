@@ -44,3 +44,28 @@ jobs:
           else
             gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "v$version" --generate-notes
           fi
+  smoke-update:
+    needs: release
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install previous published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bootstrap
+          gh release download v1.0.0 --pattern '*.zip' --dir bootstrap
+          unzip -q bootstrap/*.zip -d bootstrap/starter
+          python bootstrap/starter/launcher.py --home "$RUNNER_TEMP/app-install" --no-update --install-only
+      - name: Automatically update from published release and verify active version
+        run: |
+          python bootstrap/starter/launcher.py --home "$RUNNER_TEMP/app-install" --install-only
+          python -c 'import json,os,pathlib; home=pathlib.Path(os.environ["RUNNER_TEMP"])/"app-install"; state=json.loads((home/"state.json").read_text()); assert (home/state["active"]/"VERSION").read_text().strip()==pathlib.Path("VERSION").read_text().strip(); assert (home/state["previous"]/"VERSION").read_text().strip()=="1.0.0"'
+      - name: Roll back to the previous version
+        run: |
+          python bootstrap/starter/launcher.py --home "$RUNNER_TEMP/app-install" --rollback --no-update --install-only
+          python -c 'import json,os,pathlib; home=pathlib.Path(os.environ["RUNNER_TEMP"])/"app-install"; state=json.loads((home/"state.json").read_text()); assert (home/state["active"]/"VERSION").read_text().strip()=="1.0.0"'
